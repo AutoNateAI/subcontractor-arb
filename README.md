@@ -16,7 +16,7 @@ A self-hosted screener for companies that win U.S. federal technology prime cont
 
 ## Run locally
 
-Requires Node.js 22 or later, a running PostgreSQL 14+ server, and `unzip` on the command path. Create a dedicated database and use a PostgreSQL role that owns it. The commands below assume local PostgreSQL authentication is already configured.
+Requires Node.js 22.9 or later, a running PostgreSQL 14+ server, and `unzip` on the command path. Create a dedicated database and use a PostgreSQL role that owns it. The commands below assume local PostgreSQL authentication is already configured.
 
 ```sh
 git clone https://github.com/AutoNateAI/subcontractor-arb.git
