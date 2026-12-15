@@ -46,11 +46,18 @@ export function filterQuery(filters, overrides = {}) {
   return '?' + params.toString();
 }
 
+const companyStart = 'COALESCE(f.formation_date, s.start_date)';
+const companyName = 'COALESCE(s.legal_name, a.recipient_name)';
 const matchColumns = `
-  a.*, COALESCE(f.formation_date, s.start_date) AS company_start,
+  a.*, ${companyStart} AS company_start,
   f.formation_date, f.registry_url, s.start_date AS sam_start, s.registration_date,
   s.incorporation_region, s.snapshot_date,
-  COALESCE(s.legal_name, a.recipient_name) AS company_name
+  ${companyName} AS company_name
+`;
+const dashboardColumns = `
+  a.award_key, a.recipient_key, a.recipient_uei, a.city, a.region, a.country,
+  a.award_date, a.naics, a.obligated, a.work_type, f.formation_date,
+  ${companyStart} AS company_start, ${companyName} AS company_name
 `;
 const awardJoins = `
   FROM awards a
@@ -58,7 +65,7 @@ const awardJoins = `
   LEFT JOIN formations f ON f.uei = a.recipient_uei
 `;
 
-function matching(filters, recipientKey) {
+function matching(filters, columns, recipientKey) {
   const params = [];
   const bind = value => `$${params.push(value)}`;
   const lowerYear = filters.year === 'all' ? years().at(-1) : filters.year;
@@ -73,7 +80,6 @@ function matching(filters, recipientKey) {
   if (filters.work) clauses.push(`a.work_type = ${bind(filters.work)}`);
   if (filters.active) clauses.push('a.performance_end >= current_date');
   if (filters.registry) clauses.push('f.formation_date IS NOT NULL');
-  const companyStart = 'COALESCE(f.formation_date, s.start_date)';
   if (filters.founded) {
     const year = filters.founded === 'award' ? 'EXTRACT(year FROM a.award_date)' : bind(filters.founded);
     clauses.push(`EXTRACT(year FROM ${companyStart}) = ${year} AND a.award_date >= ${companyStart}`);
@@ -86,12 +92,12 @@ function matching(filters, recipientKey) {
   if (recipientKey) clauses.push(`a.recipient_key = ${bind(recipientKey)}`);
   return {
     params,
-    sql: `SELECT ${matchColumns} ${awardJoins} WHERE ${clauses.join(' AND ')}`,
+    sql: `SELECT ${columns} ${awardJoins} WHERE ${clauses.join(' AND ')}`,
   };
 }
 
 export async function getDashboard(filters) {
-  const { params, sql } = matching(filters);
+  const { params, sql } = matching(filters, dashboardColumns);
   const { rows: [result] } = await db.query(`
     WITH matching AS MATERIALIZED (${sql}),
     companies AS (
@@ -132,7 +138,7 @@ export async function getCoverage() {
 }
 
 export async function getCompany(key, filters) {
-  const { params, sql } = matching(filters, key);
+  const { params, sql } = matching(filters, matchColumns, key);
   const [profile, awards] = await Promise.all([
     db.query(`SELECT ${matchColumns} ${awardJoins} WHERE a.recipient_key = $1
       ORDER BY a.award_date DESC, a.award_key LIMIT 1`, [key]),
