@@ -10,6 +10,7 @@ import { archiveEntries, copyRows, download, readEntry, request, temporary } fro
 const api = 'https://api.usaspending.gov';
 const filesOrigin = 'https://files.usaspending.gov';
 const downloadLimit = 500_000;
+const day = 86_400_000;
 const awardTypes = ['A', 'B', 'C', 'D'];
 const requiredColumns = [
   'contract_award_unique_key', 'award_id_piid', 'award_base_action_date', 'award_type_code',
@@ -88,10 +89,10 @@ export async function importAwards(path, year, through, sourceFile) {
     const { rows: [{ count }] } = await client.query('SELECT count(DISTINCT award_key)::int AS count FROM award_stage');
     if (!count) throw new Error(`No matching contracts found in the ${year} export.`);
     await client.query('DELETE FROM awards WHERE award_date >= make_date($1, 1, 1) AND award_date < make_date($1 + 1, 1, 1)', [year]);
+    await client.query('DELETE FROM awards USING award_stage WHERE awards.award_key = award_stage.award_key');
     await client.query(`
       INSERT INTO awards SELECT DISTINCT ON (award_key) * FROM award_stage
       ORDER BY award_key, latest_action_date DESC NULLS LAST, award_date DESC
-      ON CONFLICT (award_key) DO NOTHING
     `);
     await client.query(`
       INSERT INTO award_imports (calendar_year, through_date, row_count, source_file)
@@ -129,7 +130,7 @@ async function queuedExport(year, through) {
   } catch (error) {
     if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
   }
-  if (!pending || pending.through !== through || Date.now() - pending.queuedAt > 86_400_000) {
+  if (!pending || pending.through !== through || Date.now() - pending.queuedAt > day) {
     pending = { through, queuedAt: Date.now(), job: await queue(through) };
     const draft = new URL(`usaspending-${year}.tmp`, dir);
     await writeFile(draft, JSON.stringify(pending), { mode: 0o600 });
@@ -138,7 +139,7 @@ async function queuedExport(year, through) {
   return { filename, job: pending.job };
 }
 
-async function ready(job) {
+async function ready(job, filename) {
   const statusUrl = officialUrl(job.status_url, api, '/api/v2/download/status');
   const expires = Date.now() + 30 * 60_000;
   while (Date.now() < expires) {
@@ -147,7 +148,11 @@ async function ready(job) {
       if (Number(info.total_rows) >= downloadLimit) throw new Error('USAspending export reached its row limit.');
       return officialUrl(info.file_url ?? job.file_url, filesOrigin, '/generated_downloads/');
     }
-    if (!['running', 'ready', 'queued', 'pending', 'waiting', 'submitted'].includes(info.status)) {
+    if (info.status === 'failed') {
+      await rm(filename, { force: true });
+      throw new Error('USAspending could not generate the export. Rerun sync to request a new one.');
+    }
+    if (!['running', 'ready'].includes(info.status)) {
       throw new Error(`USAspending export status: ${String(info.status)}`);
     }
     await delay(15_000);
@@ -155,19 +160,30 @@ async function ready(job) {
   throw new Error('USAspending export has not finished. Rerun sync to resume the download.');
 }
 
+export function needsAwardRefresh(record, year, now = new Date()) {
+  const currentYear = now.getFullYear();
+  const through = year === currentYear ? calendarDate(now) : `${year}-12-31`;
+  if (record?.through_date !== through) return true;
+  if (year !== currentYear - 1) return false;
+  const finalCatchup = new Date(currentYear, 0, 121).getTime();
+  const importedAt = new Date(record.imported_at).getTime();
+  return importedAt < finalCatchup && (now - importedAt >= 7 * day || +now >= finalCatchup);
+}
+
 export async function syncAwards({ year, refresh = false } = {}) {
   const years = year ? [year] : calendarYears();
-  const today = calendarDate();
-  const imported = new Map((await db.query('SELECT calendar_year, through_date::text FROM award_imports'))
-    .rows.map(row => [row.calendar_year, row.through_date]));
+  const now = new Date();
+  const today = calendarDate(now);
+  const imported = new Map((await db.query('SELECT calendar_year, through_date, imported_at FROM award_imports'))
+    .rows.map(row => [row.calendar_year, row]));
   const failed = [];
   for (const value of years) {
     const through = value === Number(today.slice(0, 4)) ? today : `${value}-12-31`;
-    if (!refresh && imported.get(value) === through) continue;
+    if (!refresh && !needsAwardRefresh(imported.get(value), value, now)) continue;
     try {
       const { filename, job } = await queuedExport(value, through);
       console.log(`${value}: waiting for USAspending export`);
-      const url = await ready(job);
+      const url = await ready(job, filename);
       const count = await temporary(async dir => {
         const path = join(dir, 'awards.zip');
         await download(url, path);

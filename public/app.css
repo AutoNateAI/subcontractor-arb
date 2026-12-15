@@ -58,6 +58,7 @@ button, input, select { font: inherit; }
 .filter-heading, .section-heading { display: flex; align-items: center; justify-content: space-between; gap: .65rem; padding: 16px 19px; border-bottom: 1px solid var(--line); }
 .filter-heading { padding: 15px 16px; }
 .filter-heading a { font-size: .8rem; }
+.filter-actions { display: flex; gap: .6rem; align-items: center; }
 .fields { padding: 5px 16px 17px; }
 .fields label[for], legend { display: block; margin: .85rem 0 .34rem; color: #28334b; font-size: .81rem; font-weight: 700; }
 .fields input:not([type=checkbox]), .fields select { width: 100%; min-width: 0; height: 39px; padding: 0 .6rem; color: var(--ink); background: white; border: 1px solid #cfd6e5; border-radius: 7px; font-size: .83rem; }
@@ -74,6 +75,8 @@ legend { padding: 0; }
 .button { display: inline-flex; justify-content: center; align-items: center; min-height: 39px; padding: .35rem .85rem; border-radius: 8px; border: 1px solid transparent; font-weight: 650; font-size: .84rem; line-height: 1.2; text-decoration: none; cursor: pointer; white-space: nowrap; }
 .primary { margin-top: 1rem; width: 100%; background: var(--accent); color: white; }
 .primary:hover { background: var(--accent-dark); }
+.desktop-apply { margin: 0; width: auto; min-height: 32px; padding: .3rem .48rem; font-size: .75rem; }
+.mobile-apply { display: none; }
 .secondary { color: var(--accent-dark); border-color: var(--line); background: white; }
 .secondary:hover { background: var(--accent-soft); }
 .notice { padding: .65rem .85rem; margin-bottom: .75rem; background: #fbf3e5; border: 1px solid #f0dfc1; border-radius: 8px; color: #624516; font-size: .84rem; }
@@ -139,6 +142,8 @@ tbody tr:hover { background: #fcfbff; }
   .filter-summary { display: list-item; padding: 12px 16px; cursor: pointer; font-weight: 700; }
   .filter-heading { justify-content: flex-end; padding: 0 16px 8px; }
   .filter-heading h2 { display: none; }
+  .desktop-apply { display: none; }
+  .mobile-apply { display: inline-flex; }
   .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem .8rem; align-items: center; padding-top: .65rem; }
   .fields label[for], .fields legend, .fields fieldset { margin: 0; }
   .fields fieldset, .fields label.compact, .fields button { grid-column: 1 / -1; }

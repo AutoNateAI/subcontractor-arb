@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyWork, isoDate } from '../src/catalog.js';
-import { parseAward } from '../src/import/awards.js';
+import { needsAwardRefresh, parseAward } from '../src/import/awards.js';
 import { parseSamRecord } from '../src/import/sam.js';
 import { filterQuery, readFilters } from '../src/web/queries.js';
 
@@ -61,4 +61,12 @@ test('filter links preserve codes, optional money bounds, and same-year formatio
   assert.deepEqual(query.getAll('naics'), filters.naics);
   assert.equal(query.get('registry'), '1');
   assert.equal(query.get('page'), '3');
+});
+
+test('refreshes the preceding award year for late reports', () => {
+  const record = { through_date: '2025-12-31', imported_at: new Date(2026, 0, 2) };
+  assert.equal(needsAwardRefresh(record, 2025, new Date(2026, 0, 6)), false);
+  assert.equal(needsAwardRefresh(record, 2025, new Date(2026, 0, 12)), true);
+  const caughtUp = { ...record, imported_at: new Date(2026, 4, 3) };
+  assert.equal(needsAwardRefresh(caughtUp, 2025, new Date(2026, 6, 1)), false);
 });

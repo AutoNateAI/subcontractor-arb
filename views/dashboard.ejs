@@ -23,7 +23,10 @@
     <details class="filter-panel" aria-label="Filters" id="filter-panel" open>
       <summary class="filter-summary">Filters</summary>
       <form method="get" action="/">
-        <div class="filter-heading"><h2>Filters</h2><a href="/">Reset</a></div>
+        <div class="filter-heading">
+          <h2>Filters</h2>
+          <div class="filter-actions"><a href="/">Reset</a><button class="button primary desktop-apply" type="submit">Apply filters</button></div>
+        </div>
         <div class="fields">
           <label for="q">Search</label>
           <input type="search" id="q" name="q" value="<%= filters.q %>" maxlength="120" placeholder="Company, agency, keyword…">
@@ -81,7 +84,7 @@
               <option value="<%= value %>" <%= filters.sort === value ? 'selected' : '' %>><%= label %></option>
             <% } %>
           </select>
-          <button class="button primary" type="submit">Apply filters</button>
+          <button class="button primary mobile-apply" type="submit">Apply filters</button>
         </div>
       </form>
     </details>
