@@ -37,7 +37,7 @@ npm run sync
 npm run sync:sam
 ```
 
-The first award backfill generates one nationwide download per calendar year, starting with the current year. Data becomes available after each year commits. The coverage menu lists the years imported and the latest SAM snapshot. Downloads can take several minutes per year. Rerun the command to resume pending exports and skip completed periods. The current year sync updates through the present date, and future runs add each new calendar year. The sync also refreshes the preceding year weekly for its first 120 days and once after that window to catch late reports. Refresh older years explicitly to pick up revised obligations and records.
+The first award backfill generates one nationwide download per calendar year, starting with the most recent years and processing up to three at a time. Data becomes available after each year commits. The coverage menu lists the years imported and the latest SAM snapshot. Downloads can take several minutes per year. Rerun the command to resume pending exports and skip completed periods. The current year sync updates through the present date, and future runs add each new calendar year. The sync also refreshes the preceding year weekly for its first 120 days and once after that window to catch late reports. Refresh older years explicitly to pick up revised obligations and records.
 
 ```sh
 npm run sync -- --year 2025 --refresh

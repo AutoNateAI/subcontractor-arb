@@ -10,6 +10,7 @@ import { archiveEntries, copyRows, download, readEntry, request, temporary } fro
 const api = 'https://api.usaspending.gov';
 const filesOrigin = 'https://files.usaspending.gov';
 const downloadLimit = 500_000;
+const parallelExports = 3;
 const day = 86_400_000;
 const awardTypes = ['A', 'B', 'C', 'D'];
 const requiredColumns = [
@@ -88,6 +89,7 @@ export async function importAwards(path, year, through, sourceFile) {
     }
     const { rows: [{ count }] } = await client.query('SELECT count(DISTINCT award_key)::int AS count FROM award_stage');
     if (!count) throw new Error(`No matching contracts found in the ${year} export.`);
+    await client.query('SELECT pg_advisory_xact_lock(417803)');
     await client.query('DELETE FROM awards WHERE award_date >= make_date($1, 1, 1) AND award_date < make_date($1 + 1, 1, 1)', [year]);
     await client.query('DELETE FROM awards USING award_stage WHERE awards.award_key = award_stage.award_key');
     await client.query(`
@@ -176,25 +178,29 @@ export async function syncAwards({ year, refresh = false } = {}) {
   const today = calendarDate(now);
   const imported = new Map((await db.query('SELECT calendar_year, through_date, imported_at FROM award_imports'))
     .rows.map(row => [row.calendar_year, row]));
+  const outstanding = years.filter(value => refresh || needsAwardRefresh(imported.get(value), value, now));
   const failed = [];
-  for (const value of years) {
-    const through = value === Number(today.slice(0, 4)) ? today : `${value}-12-31`;
-    if (!refresh && !needsAwardRefresh(imported.get(value), value, now)) continue;
-    try {
-      const { filename, job } = await queuedExport(value, through);
-      console.log(`${value}: waiting for USAspending export`);
-      const url = await ready(job, filename);
-      const count = await temporary(async dir => {
-        const path = join(dir, 'awards.zip');
-        await download(url, path);
-        return importAwards(path, value, through, new URL(url).pathname.split('/').at(-1));
-      });
-      await rm(filename, { force: true });
-      console.log(`${value}: imported ${count.toLocaleString()} awards through ${through}`);
-    } catch (error) {
-      failed.push(value);
-      console.error(`${value}: ${error.message}`);
+  async function syncNextYear() {
+    while (outstanding.length) {
+      const value = outstanding.shift();
+      const through = value === now.getFullYear() ? today : `${value}-12-31`;
+      try {
+        const { filename, job } = await queuedExport(value, through);
+        console.log(`${value}: waiting for USAspending export`);
+        const url = await ready(job, filename);
+        const count = await temporary(async dir => {
+          const path = join(dir, 'awards.zip');
+          await download(url, path);
+          return importAwards(path, value, through, new URL(url).pathname.split('/').at(-1));
+        });
+        await rm(filename, { force: true });
+        console.log(`${value}: imported ${count.toLocaleString()} awards through ${through}`);
+      } catch (error) {
+        failed.push(value);
+        console.error(`${value}: ${error.message}`);
+      }
     }
   }
-  if (failed.length) throw new Error(`Award sync incomplete for ${failed.join(', ')}. Rerun sync to retry.`);
+  await Promise.all(Array.from({ length: Math.min(parallelExports, outstanding.length) }, syncNextYear));
+  if (failed.length) throw new Error(`Award sync incomplete for ${failed.sort((a, b) => b - a).join(', ')}. Rerun sync to retry.`);
 }
