@@ -1,0 +1,48 @@
+<%- include('partials/head', { active: filters.founded === 'award' ? 'new' : 'screener' }) %>
+<% const profile = company.profile; %>
+<main class="shell company-page" id="main">
+  <a class="back" href="/<%= filterQuery(filters, { page: 1 }) %>">← Back to companies</a>
+  <div class="page-head">
+    <div>
+      <h1><%= profile.company_name %></h1>
+      <p><%= [location(profile), profile.recipient_uei ? 'UEI ' + profile.recipient_uei : null].filter(Boolean).join(' · ') %></p>
+    </div>
+    <% if (profile.recipient_uei) { %><a class="button secondary" href="https://sam.gov/entity/<%= profile.recipient_uei %>/coreData" target="_blank" rel="noopener">Open SAM.gov ↗</a><% } %>
+  </div>
+
+  <div class="metrics">
+    <div><span>Company start</span><strong><%= date(profile.company_start) %></strong>
+      <% if (profile.registry_url) { %><a href="<%= profile.registry_url %>" target="_blank" rel="noopener">State registry ↗</a><% } else if (profile.sam_start) { %><small>SAM-reported</small><% } %>
+    </div>
+    <div><span>SAM initial registration</span><strong><%= date(profile.registration_date) %></strong>
+      <% if (profile.incorporation_region) { %><small>SAM incorporation state <%= profile.incorporation_region %></small><% } %>
+    </div>
+    <div><span>Matching awards</span><strong><%= integer(company.award_count) %></strong></div>
+    <div><span>Matching award obligations</span><strong><%= dollars(company.obligated) %></strong></div>
+  </div>
+  <section class="card company-awards">
+    <div class="section-heading"><h2>Prime contract awards</h2><span><%= filters.year === 'all' ? 'All award years' : filters.year %> · Current filters</span></div>
+    <% for (const award of company.awards) { %>
+      <article class="award">
+        <div class="award-head">
+          <div>
+            <span class="tag <%= industryByCode[award.naics].priority.toLowerCase() %>"><%= award.reported_naics %> · <%= industryByCode[award.naics].name %></span>
+            <h3><a href="https://www.usaspending.gov/award/<%= encodeURIComponent(award.award_key) %>/" target="_blank" rel="noopener"><%= award.piid %> ↗</a></h3>
+            <p><%= award.agency ?? 'Agency unreported' %> · Awarded <%= date(award.award_date) %></p>
+          </div>
+          <div class="award-amount"><strong><%= dollars(award.obligated) %></strong><small>Total obligated</small></div>
+        </div>
+        <p class="description"><%= award.description ?? 'USAspending has no award description for this contract.' %></p>
+        <dl class="award-facts">
+          <div><dt>Work signal</dt><dd><%= workTypes[award.work_type] %></dd></div>
+          <div><dt>Product or service</dt><dd><%= [award.psc, award.psc_description].filter(Boolean).join(' · ') || '—' %></dd></div>
+          <div><dt>Performance end</dt><dd><%= date(award.performance_end) %></dd></div>
+          <div><dt>Potential value</dt><dd><%= dollars(award.potential_value) %></dd></div>
+        </dl>
+      </article>
+    <% } %>
+    <% if (!company.awards.length) { %><div class="empty"><h3>No awards match these filters</h3><p><a href="?year=all">View this company across all years</a></p></div><% } %>
+    <%- include('partials/pager', { count: company.award_count }) %>
+  </section>
+</main>
+<%- include('partials/footer') %>

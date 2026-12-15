@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title><%= title %> · Subcontractor Arb</title>
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Subcontractor Arb home"><span class="mark" aria-hidden="true"></span>Subcontractor Arb</a>
+      <nav aria-label="Main navigation">
+        <a href="/" <%= active === 'screener' ? 'aria-current=page' : '' %>>Screener</a>
+        <a href="/?founded=award" <%= active === 'new' ? 'aria-current=page' : '' %>>New companies</a>
+      </nav>
+    </div>
+  </header>

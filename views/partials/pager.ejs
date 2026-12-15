@@ -1,0 +1,8 @@
+<% const pages = Math.ceil(count / pageSize); %>
+<% if (pages > 1 || filters.page > 1) { %>
+  <nav class="pagination" aria-label="Results pages">
+    <% if (filters.page > 1) { %><a class="button secondary" href="<%= filterQuery(filters, { page: filters.page - 1 }) %>">← Previous</a><% } %>
+    <span>Page <%= integer(filters.page) %> of <%= integer(Math.max(pages, 1)) %></span>
+    <% if (filters.page < pages) { %><a class="button secondary" href="<%= filterQuery(filters, { page: filters.page + 1 }) %>">Next →</a><% } %>
+  </nav>
+<% } %>

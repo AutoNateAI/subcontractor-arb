@@ -1,0 +1,149 @@
+<%- include('partials/head', { active: filters.founded === 'award' ? 'new' : 'screener' }) %>
+<main class="shell" id="main">
+  <div class="page-head">
+    <div>
+      <h1>Federal contract winners</h1>
+      <p>Find companies winning federal technology contracts.</p>
+    </div>
+    <details class="coverage">
+      <summary><span class="status-dot <%= coveredYears.size === years.length ? '' : 'pending' %>"></span><%= years.filter(year => coveredYears.has(year)).length %> of <%= years.length %> award years loaded</summary>
+      <div class="coverage-panel">
+        <h2>Data coverage</h2>
+        <dl>
+          <% for (const year of years) { const coverageYear = coveredYears.get(year); %>
+            <div><dt><%= year %></dt><dd><%= coverageYear ? integer(coverageYear.row_count) + ' awards through ' + date(coverageYear.through_date) : 'Awaiting import' %></dd></div>
+          <% } %>
+        </dl>
+        <p>SAM snapshot <strong><%= coverage.sam ? date(coverage.sam.snapshot_date) : 'Awaiting import' %></strong></p>
+      </div>
+    </details>
+  </div>
+
+  <div class="dashboard">
+    <details class="filter-panel" aria-label="Filters" id="filter-panel" open>
+      <summary class="filter-summary">Filters</summary>
+      <form method="get" action="/">
+        <div class="filter-heading"><h2>Filters</h2><a href="/">Reset</a></div>
+        <div class="fields">
+          <label for="q">Search</label>
+          <input type="search" id="q" name="q" value="<%= filters.q %>" maxlength="120" placeholder="Company, agency, keyword…">
+
+          <label for="year">Award year</label>
+          <select id="year" name="year">
+            <option value="all" <%= filters.year === 'all' ? 'selected' : '' %>>All years · <%= years.at(-1) %>–<%= years[0] %></option>
+            <% for (const year of years) { %>
+              <option value="<%= year %>" <%= filters.year === String(year) ? 'selected' : '' %>><%= year %><%= coveredYears.has(year) ? '' : ' · awaiting import' %></option>
+            <% } %>
+          </select>
+
+          <fieldset class="industry-fields">
+            <legend>Industry</legend>
+            <% for (const industry of industries) { %>
+              <label class="check industry-check">
+                <input type="checkbox" name="naics" value="<%= industry.code %>" <%= filters.naics.includes(industry.code) ? 'checked' : '' %>>
+                <span><%= industry.name %><small><%= industry.code %> · <%= industry.priority %> priority</small></span>
+              </label>
+            <% } %>
+          </fieldset>
+
+          <label for="founded">Company start year</label>
+          <select id="founded" name="founded">
+            <option value="">Any or unknown</option>
+            <option value="award" <%= filters.founded === 'award' ? 'selected' : '' %>>Same year as award</option>
+            <% if (filters.founded && filters.founded !== 'award' && !years.includes(Number(filters.founded))) { %>
+              <option selected value="<%= filters.founded %>"><%= filters.founded %></option>
+            <% } %>
+            <% for (const year of years) { %>
+              <option value="<%= year %>" <%= filters.founded === String(year) ? 'selected' : '' %>><%= year %></option>
+            <% } %>
+          </select>
+          <label class="check compact"><input type="checkbox" name="registry" value="1" <%= filters.registry ? 'checked' : '' %>> Require state registry evidence</label>
+
+          <fieldset>
+            <legend>Award obligation</legend>
+            <div class="range">
+              <input aria-label="Minimum award obligation in dollars" inputmode="decimal" name="min" value="<%= filters.min %>" placeholder="Min $" pattern="-?[0-9]+([.][0-9]{1,2})?">
+              <input aria-label="Maximum award obligation in dollars" inputmode="decimal" name="max" value="<%= filters.max %>" placeholder="Max $" pattern="-?[0-9]+([.][0-9]{1,2})?">
+            </div>
+          </fieldset>
+          <label for="work">Work signal</label>
+          <select id="work" name="work">
+            <option value="">All work</option>
+            <% for (const [value, name] of Object.entries(workTypes)) { %>
+              <option value="<%= value %>" <%= filters.work === value ? 'selected' : '' %>><%= name %></option>
+            <% } %>
+          </select>
+          <label class="check compact"><input type="checkbox" name="active" value="1" <%= filters.active ? 'checked' : '' %>> Performance end date still ahead</label>
+
+          <label for="sort">Sort companies</label>
+          <select id="sort" name="sort">
+            <% for (const [value, label] of [['latest', 'Latest award'], ['priority', 'Industry priority'], ['obligation', 'Obligated amount'], ['awards', 'Number of awards'], ['name', 'Company name']]) { %>
+              <option value="<%= value %>" <%= filters.sort === value ? 'selected' : '' %>><%= label %></option>
+            <% } %>
+          </select>
+          <button class="button primary" type="submit">Apply filters</button>
+        </div>
+      </form>
+    </details>
+
+    <section class="results" aria-label="Screening results">
+      <% if (filters.year !== 'all' && !coveredYears.has(Number(filters.year))) { %>
+        <p class="notice"><strong><%= filters.year %> is awaiting an award import.</strong> Select a loaded year to browse available awards.</p>
+      <% } else if (filters.year === 'all' && years.some(year => !coveredYears.has(year))) { %>
+        <p class="notice">Results include loaded years only. Open <strong>Data coverage</strong> to see import status.</p>
+      <% } %>
+      <div class="metrics">
+        <div><span>Companies</span><strong><%= integer(data.company_count) %></strong></div>
+        <div><span>Prime awards</span><strong><%= integer(data.award_count) %></strong></div>
+        <div><span>Engineering signals</span><strong><%= integer(data.engineering_count) %></strong></div>
+        <div><span>Known company starts</span><strong><%= integer(data.dated_count) %></strong></div>
+      </div>
+
+      <% if (data.award_count) { const max = Math.max(...Object.values(data.by_code), 1); %>
+        <section class="card industry-overview">
+          <div class="section-heading"><h2>Awards by industry</h2><span>Matching prime awards</span></div>
+          <ul class="industry-chart">
+            <% for (const industry of industries) { const count = data.by_code[industry.code] ?? 0; %>
+              <li><a href="<%= filterQuery(filters, { naics: [industry.code], page: 1 }) %>"><%= industry.name %></a><meter class="<%= industry.priority.toLowerCase() %>" min="0" max="<%= max %>" value="<%= count %>" aria-label="<%= industry.name %> award count"></meter><span><%= integer(count) %></span></li>
+            <% } %>
+          </ul>
+        </section>
+      <% } %>
+
+      <section class="card company-list" aria-labelledby="matching">
+        <div class="section-heading">
+          <h2 id="matching">Matching companies</h2>
+          <span><%= integer(data.company_count) %> <%= data.company_count === 1 ? 'company' : 'companies' %></span>
+        </div>
+        <% if (data.companies.length) { %>
+          <table>
+            <thead><tr><th scope="col">Company</th><th scope="col">Company start</th><th scope="col">Latest award</th><th scope="col" class="numeric">Awards</th><th scope="col" class="numeric">Obligated</th></tr></thead>
+            <tbody>
+              <% for (const company of data.companies) { %>
+                <tr>
+                  <td data-label="Company">
+                    <a class="company-name" href="/companies/<%= encodeURIComponent(company.recipient_key) %><%= filterQuery(filters, { page: 1 }) %>"><%= company.company_name %></a>
+                    <% if (location(company) || company.recipient_uei) { %>
+                      <small class="row-detail"><%= [location(company), company.recipient_uei].filter(Boolean).join(' · ') %></small>
+                    <% } %>
+                    <div class="tags"><% for (const code of company.codes) { %><span class="tag <%= industryByCode[code].priority.toLowerCase() %>" title="<%= industryByCode[code].name %> · <%= industryByCode[code].priority %> priority"><%= code %></span><% } %></div>
+                  </td>
+                  <td data-label="Company start"><%= date(company.company_start) %><% if (company.company_start) { %><small class="row-detail"><%= company.formation_date ? 'State registry' : 'SAM-reported' %></small><% } %></td>
+                  <td data-label="Latest award"><%= date(company.latest_award) %></td>
+                  <td data-label="Awards" class="numeric"><%= integer(company.award_count) %></td>
+                  <td data-label="Obligated" class="numeric"><%= dollars(company.obligated) %></td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        <% } else { %>
+          <div class="empty"><h3>No companies on this page</h3><p>Change the filters or choose a loaded award year.</p></div>
+        <% } %>
+        <%- include('partials/pager', { count: data.company_count }) %>
+      </section>
+      <p class="fine-print">Award year follows the original award action. Obligated amounts are lifetime totals on matching awards. Engineering signals come from award descriptions and product or service codes.</p>
+    </section>
+  </div>
+</main>
+<script src="/assets/filters.js" defer></script>
+<%- include('partials/footer') %>
